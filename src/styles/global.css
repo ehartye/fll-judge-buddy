@@ -1984,3 +1984,83 @@ a:hover {
     display: block;
   }
 }
+
+/* Claude feedback drafter (artifact runtime only) */
+.ai-assist {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border: 2px solid var(--timer-deck-border);
+  border-radius: var(--radius-md);
+  background: var(--timer-deck);
+  color: var(--timer-ink);
+}
+
+.ai-assist__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ai-assist__head > div {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.ai-assist__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--bioglow-cyan);
+}
+
+.ai-assist__note,
+.ai-assist__message {
+  margin: 2px 0 0;
+  font-size: 0.85rem;
+  color: var(--timer-ink-muted);
+}
+
+.ai-assist__message {
+  color: var(--signal-amber-bright);
+}
+
+.ai-assist__drafts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 10px;
+}
+
+.ai-assist__draft {
+  display: grid;
+  gap: 6px;
+  align-content: start;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--timer-deck-elevated);
+}
+
+.ai-assist__draft-label {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 600;
+  color: var(--bioglow-lime);
+}
+
+.ai-assist__draft-text {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ai-assist__draft .btn {
+  justify-self: start;
+}
+
+.export-message {
+  margin: 6px 0 0;
+  font-size: 0.88rem;
+  color: var(--ink-secondary);
+}

@@ -9,6 +9,8 @@ import {
   triggerFileDownload,
 } from '../utils/exportNotes';
 import type { TeamMetaField, TeamNoteSectionKey } from '../hooks/useTeamSessions';
+import { errorCode, isArtifactRuntime, useCapability } from '../platform/claudeRuntime';
+import { FeedbackDraftAssist } from './FeedbackDraftAssist';
 
 interface NoteTakerPanelProps {
   teams: TeamNotesRecord[];
@@ -77,23 +79,57 @@ export function NoteTakerPanel({
     cvTextareaRef.current?.focus();
   };
 
-  const handleExportMarkdown = () => {
-    const filename = buildExportFilename(activeTeam, 'md');
-    const content = exportTeamAsMarkdown(activeTeam, RUBRIC_CRITERIA);
-    triggerFileDownload(filename, content, 'text/markdown;charset=utf-8');
+  const downloads = useCapability('downloads');
+  const inArtifact = isArtifactRuntime();
+  // Inside the artifact frame <a download> is blocked: save through the
+  // downloads capability, or copy to the clipboard when it is unavailable.
+  const copyOnly = inArtifact && downloads.status === 'absent';
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    setExportMessage(null);
+  }, [activeTeam.id]);
+
+  const saveExport = async (ext: 'md' | 'txt' | 'json', content: string, mimeType: string) => {
+    const filename = buildExportFilename(activeTeam, ext);
+    setExportMessage(null);
+
+    if (downloads.status === 'ready') {
+      try {
+        await downloads.api.save({ filename, data: content });
+        return;
+      } catch (err) {
+        const code = errorCode(err);
+        if (code === 'declined') return;
+        if (code === 'rate_limited') {
+          setExportMessage('A save is already waiting for you. Finish it, then try again.');
+          return;
+        }
+        // Otherwise fall through to the clipboard.
+      }
+    } else if (!inArtifact) {
+      triggerFileDownload(filename, content, mimeType);
+      return;
+    }
+
+    try {
+      await navigator.clipboard.writeText(content);
+      setExportMessage(`Copied ${ext.toUpperCase()} notes to the clipboard.`);
+    } catch {
+      setExportMessage('Could not save or copy here. Open this page in a browser to export.');
+    }
   };
 
-  const handleExportText = () => {
-    const filename = buildExportFilename(activeTeam, 'txt');
-    const content = exportTeamAsText(activeTeam, RUBRIC_CRITERIA);
-    triggerFileDownload(filename, content, 'text/plain;charset=utf-8');
-  };
+  const handleExportMarkdown = () =>
+    saveExport('md', exportTeamAsMarkdown(activeTeam, RUBRIC_CRITERIA), 'text/markdown;charset=utf-8');
 
-  const handleExportJson = () => {
-    const filename = buildExportFilename(activeTeam, 'json');
-    const content = exportTeamAsJson(activeTeam);
-    triggerFileDownload(filename, content, 'application/json;charset=utf-8');
-  };
+  const handleExportText = () =>
+    saveExport('txt', exportTeamAsText(activeTeam, RUBRIC_CRITERIA), 'text/plain;charset=utf-8');
+
+  const handleExportJson = () =>
+    saveExport('json', exportTeamAsJson(activeTeam), 'application/json;charset=utf-8');
+
+  const exportVerb = copyOnly ? 'Copy' : 'Export';
 
   const trimmedNumber = activeTeam.teamNumber.trim();
   const trimmedName = activeTeam.teamName.trim();
@@ -333,20 +369,27 @@ export function NoteTakerPanel({
             onChange={(e) => onUpdateSection('feedbackThinkAbout', e.target.value)}
           />
         </div>
+
+        <FeedbackDraftAssist activeTeam={activeTeam} onUpdateSection={onUpdateSection} />
       </div>
 
       {/* Export Controls */}
       <div className="export-actions" aria-label="Export team notes">
         <button type="button" className="btn btn--primary" onClick={handleExportMarkdown}>
-          Export Markdown (.md)
+          {exportVerb} Markdown (.md)
         </button>
         <button type="button" className="btn" onClick={handleExportText}>
-          Export Text (.txt)
+          {exportVerb} Text (.txt)
         </button>
         <button type="button" className="btn" onClick={handleExportJson}>
-          Export JSON (.json)
+          {exportVerb} JSON (.json)
         </button>
       </div>
+      {exportMessage && (
+        <p className="export-message" role="status">
+          {exportMessage}
+        </p>
+      )}
     </section>
   );
 }
