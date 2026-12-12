@@ -5,6 +5,7 @@ import type {
   RubricScoreLevel,
   TeamNotesRecord,
 } from '../types/judging';
+import { useCloudSync, type CloudStatus } from './useCloudSync';
 import {
   createEmptyTeamRecord,
   isTeamRecordNonEmpty,
@@ -21,6 +22,7 @@ export interface TeamSessionsState {
   activeTeamNonEmpty: boolean;
   storageWarning: string | null;
   lastSavedIso: string | null;
+  cloudStatus: CloudStatus;
   selectTeam: (teamId: string) => void;
   createNewTeam: () => void;
   deleteActiveTeam: () => void;
@@ -49,6 +51,8 @@ export function useTeamSessions(): TeamSessionsState {
       );
     }
   }, [state]);
+
+  const cloudStatus = useCloudSync(state, setState);
 
   const activeTeam = useMemo(() => {
     return state.teams.find((t) => t.id === state.activeTeamId) ?? state.teams[0];
@@ -232,6 +236,7 @@ export function useTeamSessions(): TeamSessionsState {
     activeTeamNonEmpty,
     storageWarning,
     lastSavedIso,
+    cloudStatus,
     selectTeam,
     createNewTeam,
     deleteActiveTeam,

@@ -9,6 +9,7 @@ import {
   triggerFileDownload,
 } from '../utils/exportNotes';
 import type { TeamMetaField, TeamNoteSectionKey } from '../hooks/useTeamSessions';
+import type { CloudStatus } from '../hooks/useCloudSync';
 import { errorCode, isArtifactRuntime, useCapability } from '../platform/claudeRuntime';
 import { FeedbackDraftAssist } from './FeedbackDraftAssist';
 
@@ -18,6 +19,7 @@ interface NoteTakerPanelProps {
   activeTeamNonEmpty: boolean;
   storageWarning: string | null;
   lastSavedIso: string | null;
+  cloudStatus?: CloudStatus;
   onSelectTeam: (teamId: string) => void;
   onCreateNewTeam: () => void;
   onDeleteActiveTeam: () => void;
@@ -40,12 +42,34 @@ function formatTeamOptionLabel(team: TeamNotesRecord, index: number): string {
   return `Team Slot ${index + 1} (Blank)`;
 }
 
+function cloudBadge(
+  cloudStatus: CloudStatus,
+  storageWarning: string | null,
+  lastSavedIso: string | null
+): string {
+  switch (cloudStatus) {
+    case 'synced':
+      return 'Saved to your account';
+    case 'saving':
+      return 'Saving…';
+    case 'connecting':
+      return 'Connecting to your account…';
+    case 'offline':
+      return 'Account unreachable · saved on this device';
+    case 'error':
+      return 'Account sync off · saved on this device';
+    default:
+      return storageWarning ? 'Unsaved to storage' : lastSavedIso ? 'Saved locally' : 'Ready';
+  }
+}
+
 export function NoteTakerPanel({
   teams,
   activeTeam,
   activeTeamNonEmpty,
   storageWarning,
   lastSavedIso,
+  cloudStatus = 'local',
   onSelectTeam,
   onCreateNewTeam,
   onDeleteActiveTeam,
@@ -145,23 +169,21 @@ export function NoteTakerPanel({
           <span className="stud-dot stud-dot--blue" />
           <span className="stud-dot stud-dot--red" />
         </span>
-        <span className="panel-rail-tag">Field Clipboard · Local Autosave</span>
+        <span className="panel-rail-tag">Field Clipboard · Autosave</span>
       </div>
 
       <header className="panel-header">
         <div>
           <h2 className="panel-title">Judge Note Taker</h2>
           <p className="panel-subtitle">
-            Notes, rubric scores, and asked questions autosave locally per team.
+            {cloudStatus === 'local'
+              ? 'Notes, rubric scores, and asked questions autosave in this browser, per team.'
+              : 'Notes, rubric scores, and asked questions autosave to your Claude account (only you can read them) and in this browser.'}
           </p>
         </div>
 
         <span className="autosave-badge" data-testid="autosave-status">
-          {storageWarning
-            ? 'Unsaved to storage'
-            : lastSavedIso
-              ? 'Saved locally'
-              : 'Ready'}
+          {cloudBadge(cloudStatus, storageWarning, lastSavedIso)}
         </span>
       </header>
 
