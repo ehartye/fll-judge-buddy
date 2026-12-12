@@ -102,7 +102,7 @@ function normalizeStringArray(raw: unknown): string[] {
   return out;
 }
 
-function normalizeTeamRecord(raw: unknown, usedIds: Set<string>): TeamNotesRecord | null {
+export function normalizeTeamRecord(raw: unknown, usedIds: Set<string>): TeamNotesRecord | null {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) {
     return null;
   }

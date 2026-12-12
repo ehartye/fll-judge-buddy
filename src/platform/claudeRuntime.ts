@@ -36,9 +36,48 @@ export interface DownloadsApi {
   save(request: { filename: string; data: string | Blob }): Promise<{ status: 'saved' | 'delivered' }>;
 }
 
+export interface DbSnapshotMetadata {
+  fromCache: boolean;
+  hasPendingWrites: boolean;
+}
+
+export interface DbDocSnapshot {
+  id: string;
+  exists: boolean;
+  data(): Record<string, unknown> | undefined;
+  metadata: DbSnapshotMetadata;
+}
+
+export interface DbQuerySnapshot {
+  docs: DbDocSnapshot[];
+  metadata: DbSnapshotMetadata;
+}
+
+export interface DbDocRef {
+  set(data: Record<string, unknown>): Promise<void>;
+}
+
+export interface DbCollectionRef {
+  doc(id: string): DbDocRef;
+  onSnapshot(
+    next: (snap: DbQuerySnapshot) => void,
+    error?: (e: { code: string; message: string }) => void
+  ): () => void;
+}
+
+export interface DbApi {
+  collection(path: string): DbCollectionRef;
+}
+
+export interface UserApi {
+  id(): Promise<string | null>;
+}
+
 export interface CapabilityMap {
   sample: SampleFn;
   downloads: DownloadsApi;
+  db: DbApi;
+  user: UserApi;
 }
 
 interface ClaudeRuntime {

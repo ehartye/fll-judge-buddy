@@ -166,6 +166,7 @@ export default function App() {
             activeTeamNonEmpty={sessions.activeTeamNonEmpty}
             storageWarning={sessions.storageWarning}
             lastSavedIso={sessions.lastSavedIso}
+            cloudStatus={sessions.cloudStatus}
             onSelectTeam={sessions.selectTeam}
             onCreateNewTeam={sessions.createNewTeam}
             onDeleteActiveTeam={sessions.deleteActiveTeam}

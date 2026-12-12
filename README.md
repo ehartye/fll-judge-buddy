@@ -40,9 +40,10 @@ The app is also published as a Claude artifact, where it runs inside the artifac
 npm run build:artifact   # Build with relative asset paths to dist-artifact/
 ```
 
-Publish every file in `dist-artifact/` to the artifact. It declares two capabilities:
+Publish every file in `dist-artifact/` to the artifact. It declares four capabilities:
 
 - **`sample`**: powers **Draft feedback with Claude** in the Note Taker. It drafts the *Great job* / *Think about* written feedback from the judge's own notes and selected rubric levels. Nothing goes into the notes until the judge presses **Use**, and rubric scores are never changed. The panel is hidden outside the artifact runtime and when Claude access is not granted.
+- **`db` + `user`**: save each judge's teams to their Claude account under `data/users/<their id>/`, a path only that judge can read. Notes follow them to any device where they are signed in. Each team is one document; a deleted team leaves a tombstone so a stale copy on another device can't bring it back. Nothing is written until the first confirmed read, and the newer copy of each team wins when merging. Notes saved in the browser before signing in are uploaded on first connect. Browser `localStorage` stays the immediate save and offline copy.
 - **`downloads`**: saves the `.md` / `.txt` / `.json` exports, because `<a download>` is blocked in the sandbox. When saving is unavailable, the buttons switch to clipboard **Copy**.
 
 All platform access lives in `src/platform/claudeRuntime.ts`. Outside the artifact (local dev, GitHub Pages, tests) every capability resolves as absent and the app behaves exactly as before.
