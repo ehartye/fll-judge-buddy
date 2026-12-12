@@ -2,11 +2,169 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CHALLENGE_PHASES } from '../data/bioglowSeason';
 import type { JudgingPhase } from '../types/judging';
 
+export const TIMER_STORAGE_KEY = 'fll-judge-buddy:timer:v1';
+
+interface PersistedTimerStateV1 {
+  version: 1;
+  phaseCount: number;
+  phaseIndex: number;
+  remainingSeconds: number;
+  endTimestampMs: number | null;
+  isRunning: boolean;
+  chimeEnabled: boolean;
+}
+
+export interface ContinuousClockResolution {
+  phaseIndex: number;
+  remainingSeconds: number;
+  endTimestampMs: number | null;
+  isRunning: boolean;
+  crossedPhaseBoundary: boolean;
+}
+
 export function formatSecondsMMSS(totalSeconds: number): string {
   const clamped = Math.max(0, Math.floor(totalSeconds));
   const mins = Math.floor(clamped / 60);
   const secs = clamped % 60;
   return `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+}
+
+export function resolveContinuousClock(
+  phases: JudgingPhase[],
+  startPhaseIndex: number,
+  startPhaseEndMs: number,
+  nowMs: number
+): ContinuousClockResolution {
+  if (phases.length === 0) {
+    return {
+      phaseIndex: 0,
+      remainingSeconds: 0,
+      endTimestampMs: null,
+      isRunning: false,
+      crossedPhaseBoundary: false,
+    };
+  }
+
+  let idx = Math.max(0, Math.min(phases.length - 1, startPhaseIndex));
+  let phaseEndMs = startPhaseEndMs;
+
+  if (nowMs < phaseEndMs) {
+    return {
+      phaseIndex: idx,
+      remainingSeconds: Math.max(1, Math.ceil((phaseEndMs - nowMs) / 1000)),
+      endTimestampMs: phaseEndMs,
+      isRunning: true,
+      crossedPhaseBoundary: false,
+    };
+  }
+
+  while (nowMs >= phaseEndMs && idx < phases.length - 1) {
+    idx += 1;
+    phaseEndMs += phases[idx].durationSeconds * 1000;
+  }
+
+  if (nowMs < phaseEndMs) {
+    return {
+      phaseIndex: idx,
+      remainingSeconds: Math.max(1, Math.ceil((phaseEndMs - nowMs) / 1000)),
+      endTimestampMs: phaseEndMs,
+      isRunning: true,
+      crossedPhaseBoundary: true,
+    };
+  }
+
+  return {
+    phaseIndex: idx,
+    remainingSeconds: 0,
+    endTimestampMs: null,
+    isRunning: false,
+    crossedPhaseBoundary: true,
+  };
+}
+
+interface InitialTimerSnapshot {
+  phaseIndex: number;
+  remainingSeconds: number;
+  endTimestampMs: number | null;
+  isRunning: boolean;
+  chimeEnabled: boolean;
+}
+
+function loadInitialTimerState(phases: JudgingPhase[]): InitialTimerSnapshot {
+  const fallback: InitialTimerSnapshot = {
+    phaseIndex: 0,
+    remainingSeconds: phases[0]?.durationSeconds ?? 0,
+    endTimestampMs: null,
+    isRunning: false,
+    chimeEnabled: false,
+  };
+
+  if (typeof window === 'undefined' || phases.length === 0) {
+    return fallback;
+  }
+
+  try {
+    const raw = window.localStorage.getItem(TIMER_STORAGE_KEY);
+    if (!raw) {
+      return fallback;
+    }
+    const parsed = JSON.parse(raw) as Partial<PersistedTimerStateV1>;
+    if (
+      parsed?.version !== 1 ||
+      parsed.phaseCount !== phases.length ||
+      typeof parsed.phaseIndex !== 'number' ||
+      !Number.isInteger(parsed.phaseIndex) ||
+      parsed.phaseIndex < 0 ||
+      parsed.phaseIndex >= phases.length ||
+      typeof parsed.remainingSeconds !== 'number' ||
+      !Number.isFinite(parsed.remainingSeconds) ||
+      parsed.remainingSeconds < 0 ||
+      typeof parsed.isRunning !== 'boolean' ||
+      typeof parsed.chimeEnabled !== 'boolean' ||
+      (parsed.endTimestampMs !== null &&
+        (typeof parsed.endTimestampMs !== 'number' || !Number.isFinite(parsed.endTimestampMs)))
+    ) {
+      return fallback;
+    }
+
+    if (parsed.isRunning && typeof parsed.endTimestampMs === 'number') {
+      const resolved = resolveContinuousClock(
+        phases,
+        parsed.phaseIndex,
+        parsed.endTimestampMs,
+        Date.now()
+      );
+      return {
+        phaseIndex: resolved.phaseIndex,
+        remainingSeconds: resolved.remainingSeconds,
+        endTimestampMs: resolved.endTimestampMs,
+        isRunning: resolved.isRunning,
+        chimeEnabled: parsed.chimeEnabled,
+      };
+    }
+
+    const maxDuration = phases[parsed.phaseIndex]?.durationSeconds ?? 0;
+    return {
+      phaseIndex: parsed.phaseIndex,
+      remainingSeconds: Math.min(maxDuration, Math.floor(parsed.remainingSeconds)),
+      endTimestampMs: null,
+      isRunning: false,
+      chimeEnabled: parsed.chimeEnabled,
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function saveTimerState(state: PersistedTimerStateV1): void {
+  if (typeof window === 'undefined') {
+    return;
+  }
+  try {
+    window.localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(state));
+  } catch {
+    // Gracefully ignore storage errors (e.g. QuotaExceededError or sandboxed storage)
+  }
 }
 
 export function playSoftChime(): void {
@@ -76,42 +234,75 @@ export interface JudgingTimerState {
 }
 
 export function useJudgingTimer(phases: JudgingPhase[] = CHALLENGE_PHASES): JudgingTimerState {
-  const [phaseIndex, setPhaseIndex] = useState(0);
-  const [remainingSeconds, setRemainingSeconds] = useState(() => phases[0]?.durationSeconds ?? 0);
-  const [isRunning, setIsRunning] = useState(false);
-  const [chimeEnabled, setChimeEnabled] = useState(false);
+  const initialRef = useRef<InitialTimerSnapshot | null>(null);
+  if (initialRef.current === null) {
+    initialRef.current = loadInitialTimerState(phases);
+  }
+  const initial = initialRef.current;
 
+  const [phaseIndex, setPhaseIndex] = useState(initial.phaseIndex);
+  const [remainingSeconds, setRemainingSeconds] = useState(initial.remainingSeconds);
+  const [isRunning, setIsRunning] = useState(initial.isRunning);
+  const [chimeEnabled, setChimeEnabledState] = useState(initial.chimeEnabled);
+
+  const phaseIndexRef = useRef(phaseIndex);
+  phaseIndexRef.current = phaseIndex;
   const remainingSecondsRef = useRef(remainingSeconds);
   remainingSecondsRef.current = remainingSeconds;
-  const endTimestampMsRef = useRef<number | null>(null);
+  const isRunningRef = useRef(isRunning);
+  isRunningRef.current = isRunning;
+  const endTimestampMsRef = useRef<number | null>(initial.endTimestampMs);
   const chimeEnabledRef = useRef(chimeEnabled);
   chimeEnabledRef.current = chimeEnabled;
 
+  const persistSnapshot = useCallback(
+    (overrides: Partial<InitialTimerSnapshot> = {}) => {
+      saveTimerState({
+        version: 1,
+        phaseCount: phases.length,
+        phaseIndex: overrides.phaseIndex ?? phaseIndexRef.current,
+        remainingSeconds: overrides.remainingSeconds ?? remainingSecondsRef.current,
+        endTimestampMs:
+          overrides.endTimestampMs !== undefined
+            ? overrides.endTimestampMs
+            : endTimestampMsRef.current,
+        isRunning: overrides.isRunning ?? isRunningRef.current,
+        chimeEnabled: overrides.chimeEnabled ?? chimeEnabledRef.current,
+      });
+    },
+    [phases.length]
+  );
+
   const currentPhase = phases[phaseIndex] ?? phases[0];
 
-  const computeRemainingFromClock = useCallback((): number | null => {
+  const syncFromClock = useCallback(() => {
     const endMs = endTimestampMsRef.current;
     if (endMs === null) {
-      return null;
-    }
-    return Math.max(0, Math.ceil((endMs - Date.now()) / 1000));
-  }, []);
-
-  const syncFromClock = useCallback(() => {
-    const next = computeRemainingFromClock();
-    if (next === null) {
       return;
     }
-    remainingSecondsRef.current = next;
-    setRemainingSeconds(next);
-    if (next <= 0) {
-      endTimestampMsRef.current = null;
-      setIsRunning(false);
+
+    const resolved = resolveContinuousClock(phases, phaseIndexRef.current, endMs, Date.now());
+    phaseIndexRef.current = resolved.phaseIndex;
+    remainingSecondsRef.current = resolved.remainingSeconds;
+    endTimestampMsRef.current = resolved.endTimestampMs;
+    isRunningRef.current = resolved.isRunning;
+
+    setPhaseIndex(resolved.phaseIndex);
+    setRemainingSeconds(resolved.remainingSeconds);
+    setIsRunning(resolved.isRunning);
+
+    if (resolved.crossedPhaseBoundary) {
+      persistSnapshot({
+        phaseIndex: resolved.phaseIndex,
+        remainingSeconds: resolved.remainingSeconds,
+        endTimestampMs: resolved.endTimestampMs,
+        isRunning: resolved.isRunning,
+      });
       if (chimeEnabledRef.current) {
         playSoftChime();
       }
     }
-  }, [computeRemainingFromClock]);
+  }, [persistSnapshot, phases]);
 
   useEffect(() => {
     if (!isRunning) {
@@ -144,69 +335,134 @@ export function useJudgingTimer(phases: JudgingPhase[] = CHALLENGE_PHASES): Judg
     if (currentRemaining <= 0) {
       return;
     }
-    endTimestampMsRef.current = Date.now() + currentRemaining * 1000;
+    const nextEndMs = Date.now() + currentRemaining * 1000;
+    endTimestampMsRef.current = nextEndMs;
+    isRunningRef.current = true;
     setIsRunning(true);
-  }, []);
+    persistSnapshot({
+      endTimestampMs: nextEndMs,
+      isRunning: true,
+    });
+  }, [persistSnapshot]);
 
   const pause = useCallback(() => {
-    const next = computeRemainingFromClock();
-    if (next !== null) {
-      remainingSecondsRef.current = next;
-      setRemainingSeconds(next);
+    const endMs = endTimestampMsRef.current;
+    let nextPhaseIdx = phaseIndexRef.current;
+    let nextRemaining = remainingSecondsRef.current;
+
+    if (endMs !== null) {
+      const resolved = resolveContinuousClock(phases, phaseIndexRef.current, endMs, Date.now());
+      nextPhaseIdx = resolved.phaseIndex;
+      nextRemaining = resolved.remainingSeconds;
+      phaseIndexRef.current = nextPhaseIdx;
+      remainingSecondsRef.current = nextRemaining;
+      setPhaseIndex(nextPhaseIdx);
+      setRemainingSeconds(nextRemaining);
     }
+
     endTimestampMsRef.current = null;
+    isRunningRef.current = false;
     setIsRunning(false);
-  }, [computeRemainingFromClock]);
+    persistSnapshot({
+      phaseIndex: nextPhaseIdx,
+      remainingSeconds: nextRemaining,
+      endTimestampMs: null,
+      isRunning: false,
+    });
+  }, [persistSnapshot, phases]);
 
   const toggleRunning = useCallback(() => {
-    if (isRunning) {
+    if (isRunningRef.current) {
       pause();
     } else {
       start();
     }
-  }, [isRunning, pause, start]);
+  }, [pause, start]);
 
   const goToPhase = useCallback(
     (targetIndex: number) => {
       const clampedIndex = Math.max(0, Math.min(phases.length - 1, targetIndex));
       const targetPhase = phases[clampedIndex];
       const nextDuration = targetPhase ? targetPhase.durationSeconds : 0;
-      endTimestampMsRef.current = null;
+      const keepRunning = isRunningRef.current && nextDuration > 0;
+      const nextEndMs = keepRunning ? Date.now() + nextDuration * 1000 : null;
+
+      phaseIndexRef.current = clampedIndex;
       remainingSecondsRef.current = nextDuration;
-      setIsRunning(false);
+      endTimestampMsRef.current = nextEndMs;
+      isRunningRef.current = keepRunning;
+
       setPhaseIndex(clampedIndex);
       setRemainingSeconds(nextDuration);
+      setIsRunning(keepRunning);
+      persistSnapshot({
+        phaseIndex: clampedIndex,
+        remainingSeconds: nextDuration,
+        endTimestampMs: nextEndMs,
+        isRunning: keepRunning,
+      });
     },
-    [phases]
+    [persistSnapshot, phases]
   );
 
   const nextPhase = useCallback(() => {
-    if (phaseIndex < phases.length - 1) {
-      goToPhase(phaseIndex + 1);
+    if (phaseIndexRef.current < phases.length - 1) {
+      goToPhase(phaseIndexRef.current + 1);
     }
-  }, [goToPhase, phaseIndex, phases.length]);
+  }, [goToPhase, phases.length]);
 
   const prevPhase = useCallback(() => {
-    if (phaseIndex > 0) {
-      goToPhase(phaseIndex - 1);
+    if (phaseIndexRef.current > 0) {
+      goToPhase(phaseIndexRef.current - 1);
     }
-  }, [goToPhase, phaseIndex]);
-
-  const resetPhase = useCallback(() => {
-    const nextDuration = currentPhase?.durationSeconds ?? 0;
-    endTimestampMsRef.current = null;
-    remainingSecondsRef.current = nextDuration;
-    setIsRunning(false);
-    setRemainingSeconds(nextDuration);
-  }, [currentPhase]);
-
-  const resetSession = useCallback(() => {
-    goToPhase(0);
   }, [goToPhase]);
 
+  const resetPhase = useCallback(() => {
+    const nextDuration = phases[phaseIndexRef.current]?.durationSeconds ?? 0;
+    endTimestampMsRef.current = null;
+    remainingSecondsRef.current = nextDuration;
+    isRunningRef.current = false;
+    setIsRunning(false);
+    setRemainingSeconds(nextDuration);
+    persistSnapshot({
+      remainingSeconds: nextDuration,
+      endTimestampMs: null,
+      isRunning: false,
+    });
+  }, [persistSnapshot, phases]);
+
+  const resetSession = useCallback(() => {
+    const firstDuration = phases[0]?.durationSeconds ?? 0;
+    phaseIndexRef.current = 0;
+    remainingSecondsRef.current = firstDuration;
+    endTimestampMsRef.current = null;
+    isRunningRef.current = false;
+    setPhaseIndex(0);
+    setRemainingSeconds(firstDuration);
+    setIsRunning(false);
+    persistSnapshot({
+      phaseIndex: 0,
+      remainingSeconds: firstDuration,
+      endTimestampMs: null,
+      isRunning: false,
+    });
+  }, [persistSnapshot, phases]);
+
+  const setChimeEnabled = useCallback(
+    (enabled: boolean) => {
+      chimeEnabledRef.current = enabled;
+      setChimeEnabledState(enabled);
+      persistSnapshot({ chimeEnabled: enabled });
+    },
+    [persistSnapshot]
+  );
+
   const toggleChime = useCallback(() => {
-    setChimeEnabled((prev) => !prev);
-  }, []);
+    const next = !chimeEnabledRef.current;
+    chimeEnabledRef.current = next;
+    setChimeEnabledState(next);
+    persistSnapshot({ chimeEnabled: next });
+  }, [persistSnapshot]);
 
   const totalSessionRemainingSeconds = useMemo(() => {
     let future = 0;

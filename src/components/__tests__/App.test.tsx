@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from '../../App';
 import { STORAGE_KEY } from '../../utils/storage';
@@ -210,5 +210,35 @@ describe('App integration', () => {
     expect(screen.getByLabelText('Core Values Observations')).toHaveValue(
       '• [Fun]\n• [Teamwork] '
     );
+  });
+
+  it('auto-advances the timer continuously and updates synced seed questions hands-free', () => {
+    vi.useFakeTimers();
+    try {
+      vi.setSystemTime(new Date('2026-12-12T10:00:00.000Z'));
+      render(<App />);
+
+      fireEvent.click(screen.getByRole('button', { name: /Sync to Timer Phase/i }));
+      expect(screen.getByText(/How do you all know each other/i)).toBeInTheDocument();
+      expect(
+        screen.queryByText(/Describe the problem you were trying to solve/i)
+      ).not.toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Start' }));
+      act(() => {
+        vi.advanceTimersByTime(121_000);
+      });
+
+      expect(screen.getByTestId('timer-phase-title')).toHaveTextContent(
+        'Innovation Project: Team Presentation'
+      );
+      expect(screen.getByTestId('timer-clock')).toHaveTextContent('04:59');
+      expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
+      expect(
+        screen.getByText(/Describe the problem you were trying to solve/i)
+      ).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
