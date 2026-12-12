@@ -32,6 +32,23 @@ npm run test:e2e     # Run Playwright end-to-end suite across viewports
 
 ---
 
+## Claude Artifact Deployment
+
+The app is also published as a Claude artifact, where it runs inside the artifact sandbox and uses the platform runtime (`window.claude.use`) instead of any API key or backend.
+
+```bash
+npm run build:artifact   # Build with relative asset paths to dist-artifact/
+```
+
+Publish every file in `dist-artifact/` to the artifact. It declares two capabilities:
+
+- **`sample`**: powers **Draft feedback with Claude** in the Note Taker. It drafts the *Great job* / *Think about* written feedback from the judge's own notes and selected rubric levels. Nothing goes into the notes until the judge presses **Use**, and rubric scores are never changed. The panel is hidden outside the artifact runtime and when Claude access is not granted.
+- **`downloads`**: saves the `.md` / `.txt` / `.json` exports, because `<a download>` is blocked in the sandbox. When saving is unavailable, the buttons switch to clipboard **Copy**.
+
+All platform access lives in `src/platform/claudeRuntime.ts`. Outside the artifact (local dev, GitHub Pages, tests) every capability resolves as absent and the app behaves exactly as before.
+
+---
+
 ## Season Research & Citations
 
 Every rubric descriptor, timing phase, scoring rule, and sample question is traced to official 2026–2027 *FIRST®* LEGO® League materials documented in [`SOURCES.md`](./SOURCES.md).
