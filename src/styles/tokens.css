@@ -1,56 +1,69 @@
 :root {
-  /* Surface & Canvas */
-  --bg-canvas: #f5f7f4;
+  /* Sunlit LEGO Baseplate Workspace */
+  --bg-canvas: #ecf5ee;
   --surface-card: #ffffff;
-  --surface-subtle: #ebf0ec;
-  --surface-muted: #e1e9e3;
-  --border-subtle: #cfd8d3;
-  --border-strong: #65786f;
+  --surface-subtle: #e3f1e7;
+  --surface-muted: #d4e8da;
+  --border-card: #183a33;
+  --border-subtle: #9ab8ac;
+  --border-strong: #3e6359;
 
   /* Ink */
-  --ink-primary: #101b18;
-  --ink-secondary: #41524c;
-  --ink-muted: #52655e;
+  --ink-primary: #0c221e;
+  --ink-secondary: #2d4a43;
+  --ink-muted: #3f6058;
 
-  /* Broadcast Timer Deck */
-  --timer-deck: #0f2421;
-  --timer-deck-elevated: #17332f;
-  --timer-deck-border: #284f49;
-  --timer-ink: #f5fbf8;
-  --timer-ink-muted: #b7cdc6;
+  /* Nocturnal Rainforest Canopy Timer Deck */
+  --timer-deck: #071e1b;
+  --timer-deck-elevated: #0f332e;
+  --timer-deck-border: #235c53;
+  --timer-ink: #f2fbf7;
+  --timer-ink-muted: #a7d7c9;
+  --bioglow-cyan: #5eead4;
+  --bioglow-lime: #6ee7b7;
+  --bioglow-ink: #06201b;
+  --firefly-gold: #fbbf24;
+  --firefly-gold-dark: #b45309;
+  --firefly-ink: #1f1200;
 
-  /* Official FLL Judging Area Accents */
-  --cv-red: #c82333;
-  --cv-red-tint: #fdf2f3;
-  --cv-red-border: #e9a7ae;
+  /* Official FLL Judging Pillar LEGO Brick Colors */
+  --cv-red: #c81e32;
+  --cv-red-dark: #8f1022;
+  --cv-red-tint: #fff0f2;
+  --cv-red-border: #f29aa5;
 
-  --ip-blue: #0b5cad;
-  --ip-blue-tint: #eef5fc;
-  --ip-blue-border: #a4c6eb;
+  --ip-blue: #0a53be;
+  --ip-blue-dark: #083d8c;
+  --ip-blue-tint: #edf4ff;
+  --ip-blue-border: #90b8f8;
 
-  --rd-green: #136f43;
-  --rd-green-tint: #edf7f1;
-  --rd-green-border: #9fd3b8;
+  --rd-green: #0d7a45;
+  --rd-green-dark: #085430;
+  --rd-green-tint: #eafaf1;
+  --rd-green-border: #86d6ae;
 
   /* Signals & Focus */
   --signal-amber: #d97706;
+  --signal-amber-bright: #fbbf24;
   --signal-amber-bg: #fef3c7;
-  --signal-amber-ink: #78350f;
+  --signal-amber-ink: #5c3400;
   --signal-alert: #dc2626;
   --signal-alert-bg: #fee2e2;
   --signal-alert-ink: #7f1d1d;
-  --focus-dark: #f59e0b;
-  --focus-light: #0b5cad;
+  --focus-dark: #fbbf24;
+  --focus-light: #0a53be;
 
-  /* Typography */
-  --font-display: 'Archivo', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-body: 'Source Sans 3', ui-sans-serif, system-ui, -apple-system, sans-serif;
-  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  /* Typography — Offline-Bundled Variable Fonts */
+  --font-display: 'Fredoka Variable', 'Fredoka', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-body: 'Nunito Variable', 'Nunito', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'Chivo Mono Variable', 'Chivo Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
 
-  /* Radii & Shadows */
-  --radius-sm: 6px;
-  --radius-md: 10px;
-  --radius-lg: 14px;
-  --shadow-card: 0 1px 2px rgba(16, 27, 24, 0.06), 0 4px 12px rgba(16, 27, 24, 0.04);
-  --shadow-deck: 0 4px 16px rgba(15, 36, 33, 0.22);
+  /* Tactile Radii & Physical Brick Shadows */
+  --radius-sm: 10px;
+  --radius-md: 13px;
+  --radius-lg: 18px;
+  --shadow-card: 0 4px 0 rgba(12, 34, 30, 0.14), 0 8px 20px rgba(12, 34, 30, 0.06);
+  --shadow-brick: 0 3px 0 var(--border-card);
+  --shadow-brick-pressed: 0 1px 0 var(--border-card);
+  --shadow-deck: 0 6px 22px rgba(7, 30, 27, 0.34);
 }

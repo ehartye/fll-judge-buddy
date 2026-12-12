@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { SEED_QUESTIONS, VERBAL_FEEDBACK_STEMS } from '../data/bioglowSeason';
 import type { JudgingArea, PhaseId, SeedQuestion } from '../types/judging';
 
@@ -29,6 +29,13 @@ const CARD_AREA_CLASS: Record<JudgingArea, string> = {
   'core-values': 'question-card--cv',
   'innovation-project': 'question-card--ip',
   'robot-design': 'question-card--rd',
+};
+
+const FILTER_CHIP_AREA_CLASS: Record<AreaFilter, string> = {
+  all: '',
+  'core-values': 'filter-chip--cv',
+  'innovation-project': 'filter-chip--ip',
+  'robot-design': 'filter-chip--rd',
 };
 
 const PHASE_LABEL: Record<SeedQuestion['phase'], string> = {
@@ -66,6 +73,9 @@ export function SeedQuestionsPanel({
   const [manualPhaseFilter, setManualPhaseFilter] = useState<QuestionPhaseFilter>('all');
   const [syncToTimer, setSyncToTimer] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [spotlightQuestionId, setSpotlightQuestionId] = useState<string | null>(null);
+
+  const cardRefs = useRef<Record<string, HTMLElement | null>>({});
 
   const effectivePhaseFilter: QuestionPhaseFilter = syncToTimer
     ? mapTimerPhaseToQuestionPhase(currentTimerPhaseId)
@@ -100,11 +110,40 @@ export function SeedQuestionsPanel({
     });
   }, [areaFilter, effectivePhaseFilter, searchQuery]);
 
+  const handlePickSurprise = () => {
+    if (filteredQuestions.length === 0) {
+      return;
+    }
+    const unasked = filteredQuestions.filter((q) => !askedSet.has(q.id));
+    const basePool = unasked.length > 0 ? unasked : filteredQuestions;
+    const distinctPool =
+      basePool.length > 1
+        ? basePool.filter((q) => q.id !== spotlightQuestionId)
+        : basePool;
+    const picked = distinctPool[Math.floor(Math.random() * distinctPool.length)];
+    if (!picked) {
+      return;
+    }
+    setSpotlightQuestionId(picked.id);
+    const el = cardRefs.current[picked.id];
+    el?.scrollIntoView?.({ behavior: 'smooth', block: 'nearest' });
+  };
+
   const showFeedbackStems =
     effectivePhaseFilter === 'feedback' || effectivePhaseFilter === 'all';
 
   return (
     <section className="panel-card" aria-label="Sample Seed Questions">
+      <div className="panel-stud-rail panel-stud-rail--questions" aria-hidden="true">
+        <span className="stud-dots">
+          <span className="stud-dot stud-dot--red" />
+          <span className="stud-dot stud-dot--blue" />
+          <span className="stud-dot stud-dot--green" />
+          <span className="stud-dot stud-dot--gold" />
+        </span>
+        <span className="panel-rail-tag">Conversation Deck · 39 Official Sparks</span>
+      </div>
+
       <header className="panel-header">
         <div>
           <h2 className="panel-title">Official Sample Seed Questions</h2>
@@ -115,6 +154,15 @@ export function SeedQuestionsPanel({
         </div>
 
         <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap' }}>
+          <button
+            type="button"
+            className="btn btn--sm btn--firefly"
+            onClick={handlePickSurprise}
+            disabled={filteredQuestions.length === 0}
+          >
+            <span aria-hidden="true">✦</span>
+            <span>{spotlightQuestionId ? 'Spin Another Question' : 'Surprise Question'}</span>
+          </button>
           <button
             type="button"
             className={`btn btn--sm ${syncToTimer ? 'btn--active-sync' : ''}`}
@@ -147,7 +195,9 @@ export function SeedQuestionsPanel({
             <button
               key={value}
               type="button"
-              className={`filter-chip ${areaFilter === value ? 'filter-chip--active' : ''}`}
+              className={`filter-chip ${FILTER_CHIP_AREA_CLASS[value]} ${
+                areaFilter === value ? 'filter-chip--active' : ''
+              }`}
               aria-pressed={areaFilter === value}
               onClick={() => setAreaFilter(value)}
             >
@@ -200,6 +250,7 @@ export function SeedQuestionsPanel({
               setSyncToTimer(false);
               setManualPhaseFilter('all');
               setSearchQuery('');
+              setSpotlightQuestionId(null);
             }}
           >
             Reset Filters
@@ -240,15 +291,25 @@ export function SeedQuestionsPanel({
         ) : (
           filteredQuestions.map((question) => {
             const isAsked = askedSet.has(question.id);
+            const isSpotlight = spotlightQuestionId === question.id;
             return (
               <article
                 key={question.id}
+                ref={(node) => {
+                  cardRefs.current[question.id] = node;
+                }}
                 className={`question-card ${CARD_AREA_CLASS[question.area]} ${
                   isAsked ? 'question-card--asked' : ''
-                }`}
+                } ${isSpotlight ? 'question-card--spotlight' : ''}`}
+                data-spotlight={isSpotlight ? 'true' : undefined}
               >
                 <div className="question-card__body">
                   <div className="question-card__tags">
+                    {isSpotlight && (
+                      <span className="area-tag area-tag--firefly">
+                        <span aria-hidden="true">✦</span> Firefly Pick
+                      </span>
+                    )}
                     <span className={`area-tag ${AREA_TAG_CLASS[question.area]}`}>
                       {AREA_LABEL[question.area]}
                     </span>

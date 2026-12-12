@@ -194,4 +194,21 @@ describe('App integration', () => {
     );
     expect(rubricsLink).toHaveAttribute('target', '_blank');
   });
+
+  it('spotlights a random unasked question with Surprise Question and stamps Core Values into notes', () => {
+    render(<App />);
+
+    // Surprise Question spotlights one card and switches button label
+    const surpriseBtn = screen.getByRole('button', { name: 'Surprise Question' });
+    fireEvent.click(surpriseBtn);
+    expect(screen.getByRole('button', { name: 'Spin Another Question' })).toBeInTheDocument();
+    expect(screen.getByText(/Firefly Pick/i)).toBeInTheDocument();
+
+    // Core Values Spotter chips append formatted bullets into Core Values Observations
+    fireEvent.click(screen.getByRole('button', { name: '+ Fun' }));
+    fireEvent.click(screen.getByRole('button', { name: '+ Teamwork' }));
+    expect(screen.getByLabelText('Core Values Observations')).toHaveValue(
+      '• [Fun]\n• [Teamwork] '
+    );
+  });
 });

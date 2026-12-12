@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { RUBRIC_CRITERIA } from '../data/bioglowSeason';
+import { useEffect, useRef, useState } from 'react';
+import { CORE_VALUES_PILLARS, RUBRIC_CRITERIA } from '../data/bioglowSeason';
 import type { TeamNotesRecord } from '../types/judging';
 import {
   buildExportFilename,
@@ -51,6 +51,7 @@ export function NoteTakerPanel({
   onUpdateSection,
 }: NoteTakerPanelProps) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
+  const cvTextareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   useEffect(() => {
     setConfirmingDelete(false);
@@ -67,6 +68,13 @@ export function NoteTakerPanel({
   const handleConfirmDelete = () => {
     setConfirmingDelete(false);
     onDeleteActiveTeam();
+  };
+
+  const handleAppendCoreValueStamp = (pillarName: string) => {
+    const existing = activeTeam.sections.coreValues;
+    const prefix = existing.trim().length > 0 ? `${existing.trimEnd()}\n` : '';
+    onUpdateSection('coreValues', `${prefix}• [${pillarName}] `);
+    cvTextareaRef.current?.focus();
   };
 
   const handleExportMarkdown = () => {
@@ -87,8 +95,23 @@ export function NoteTakerPanel({
     triggerFileDownload(filename, content, 'application/json;charset=utf-8');
   };
 
+  const trimmedNumber = activeTeam.teamNumber.trim();
+  const trimmedName = activeTeam.teamName.trim();
+  const trimmedRoom = activeTeam.judgingRoom.trim();
+  const showPitPass = Boolean(trimmedNumber || trimmedName);
+
   return (
     <section className="panel-card" aria-label="Judge Note Taker">
+      <div className="panel-stud-rail panel-stud-rail--notes" aria-hidden="true">
+        <span className="stud-dots">
+          <span className="stud-dot stud-dot--gold" />
+          <span className="stud-dot stud-dot--green" />
+          <span className="stud-dot stud-dot--blue" />
+          <span className="stud-dot stud-dot--red" />
+        </span>
+        <span className="panel-rail-tag">Field Clipboard · Local Autosave</span>
+      </div>
+
       <header className="panel-header">
         <div>
           <h2 className="panel-title">Judge Note Taker</h2>
@@ -109,6 +132,17 @@ export function NoteTakerPanel({
       {storageWarning && (
         <div className="storage-warning" role="status">
           Local storage warning: {storageWarning}
+        </div>
+      )}
+
+      {showPitPass && (
+        <div className="pit-pass-banner" data-testid="team-pit-pass">
+          <div className="pit-pass-banner__main">
+            <span aria-hidden="true">🧱</span>
+            {trimmedNumber && <span className="pit-pass-banner__num">#{trimmedNumber}</span>}
+            <span>{trimmedName || 'Active Team'}</span>
+          </div>
+          {trimmedRoom && <span className="pit-pass-banner__room">{trimmedRoom}</span>}
         </div>
       )}
 
@@ -252,10 +286,23 @@ export function NoteTakerPanel({
           <label className="field-label" htmlFor="note-cv">
             Core Values Observations
           </label>
+          <div className="cv-spotter-bar" role="group" aria-label="Quick Core Values spotter stamps">
+            {CORE_VALUES_PILLARS.map((pillar) => (
+              <button
+                key={pillar.name}
+                type="button"
+                className="cv-spotter-chip"
+                onClick={() => handleAppendCoreValueStamp(pillar.name)}
+              >
+                + {pillar.name}
+              </button>
+            ))}
+          </div>
           <textarea
+            ref={cvTextareaRef}
             id="note-cv"
             className="textarea-field"
-            placeholder="Discovery, Innovation, Impact, Inclusion, Teamwork, Fun..."
+            placeholder="Tap a Core Value stamp above or jot observations..."
             value={activeTeam.sections.coreValues}
             onChange={(e) => onUpdateSection('coreValues', e.target.value)}
           />

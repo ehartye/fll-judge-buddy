@@ -33,6 +33,19 @@ const LEVEL_NAMES: Record<RubricScoreLevel, string> = {
   4: 'Exceeds',
 };
 
+function BrickMeter({ filled, total }: { filled: number; total: number }) {
+  return (
+    <div className="brick-meter" aria-hidden="true">
+      {Array.from({ length: total }, (_, idx) => (
+        <span
+          key={idx}
+          className={`brick-meter__cell ${idx < filled ? 'brick-meter__cell--filled' : ''}`}
+        />
+      ))}
+    </div>
+  );
+}
+
 function groupRowsByStrand(area: RubricArea) {
   const areaRows = RUBRIC_CRITERIA.filter((row) => row.area === area);
   return STRAND_ORDER.map((strand) => {
@@ -60,6 +73,10 @@ export function RubricPanel({
   const ipGroups = useMemo(() => groupRowsByStrand('innovation-project'), []);
   const rdGroups = useMemo(() => groupRowsByStrand('robot-design'), []);
 
+  const totalScored = totals.ip.scoredCount + totals.rd.scoredCount;
+  const totalRows = totals.ip.totalCount + totals.rd.totalCount;
+  const allRowsScored = totalRows > 0 && totalScored === totalRows;
+
   const renderCriterionRow = (row: RubricCriterionRow) => {
     const entry = team.rubricScores[row.id] ?? { score: null, exceedsComment: '' };
     const isExceeds = entry.score === 4;
@@ -69,7 +86,7 @@ export function RubricPanel({
       <div key={row.id} className="rubric-row" data-testid={`rubric-row-${row.id}`}>
         <div className="rubric-row__head">
           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-            <strong style={{ fontSize: '0.92rem' }}>{row.descriptors[3]}</strong>
+            <strong style={{ fontSize: '0.94rem' }}>{row.descriptors[3]}</strong>
             {row.dualCoreValues && (
               <span className="cv-dual-badge" title="Counts toward both this rubric and Core Values">
                 CV ×2
@@ -85,14 +102,26 @@ export function RubricPanel({
           {([1, 2, 3, 4] as RubricScoreLevel[]).map((level) => {
             const selected = entry.score === level;
             const desc = level === 4 ? 'Exceeds (comment required)' : row.descriptors[level];
+            const selectedVariant = selected
+              ? level === 4
+                ? 'score-chip--selected score-chip--selected-exceeds'
+                : row.area === 'innovation-project'
+                  ? 'score-chip--selected score-chip--selected-ip'
+                  : 'score-chip--selected score-chip--selected-rd'
+              : '';
             return (
               <button
                 key={level}
                 type="button"
-                className={`score-chip ${selected ? 'score-chip--selected' : ''}`}
+                className={`score-chip ${selectedVariant}`}
                 aria-pressed={selected}
                 onClick={() => onSetScore(row.id, selected ? null : level)}
               >
+                <span className="brick-studs" aria-hidden="true">
+                  {Array.from({ length: level }, (_, pipIdx) => (
+                    <span key={pipIdx} className="brick-stud" />
+                  ))}
+                </span>
                 <span className="score-chip__num">
                   {level} · {LEVEL_NAMES[level]}
                 </span>
@@ -123,12 +152,25 @@ export function RubricPanel({
 
   return (
     <section className="panel-card" aria-label="Rubrics and Scoring">
+      <div className="panel-stud-rail panel-stud-rail--rubrics" aria-hidden="true">
+        <span className="stud-dots">
+          <span className="stud-dot stud-dot--blue" />
+          <span className="stud-dot stud-dot--green" />
+          <span className="stud-dot stud-dot--red" />
+          <span className="stud-dot stud-dot--gold" />
+        </span>
+        <span className="panel-rail-tag">
+          Rubric Brick Tower · {totalScored}/{totalRows} Snapped
+        </span>
+      </div>
+
       <header className="panel-header">
         <div>
           <h2 className="panel-title">2026–2027 BIOGLOW™ Judging Rubrics</h2>
           <p className="panel-subtitle">
-            Score 1–4 across all 20 criteria. Criteria marked <strong>CV ×2</strong> combine with 3
-            Robot Game Gracious Professionalism® scores to form the Core Values score.
+            Snap 1–4 score bricks across all 20 criteria. Criteria marked <strong>CV ×2</strong>{' '}
+            combine with 3 Robot Game Gracious Professionalism® scores to form the Core Values
+            score.
           </p>
         </div>
         {totals.missingExceedsCount > 0 && (
@@ -139,6 +181,13 @@ export function RubricPanel({
         )}
       </header>
 
+      {allRowsScored && (
+        <div className="rubric-complete-banner">
+          <span aria-hidden="true">★</span>
+          <span>All 20 rubric bricks snapped in — ready for deliberation!</span>
+        </div>
+      )}
+
       <div className="rubric-summary-grid" aria-label="Live rubric score totals">
         <div className="rubric-stat rubric-stat--ip">
           <div className="rubric-stat__label">Innovation Project</div>
@@ -146,6 +195,7 @@ export function RubricPanel({
             {totals.ip.pts} / {totals.ip.maxPts} pts · {totals.ip.scoredCount} /{' '}
             {totals.ip.totalCount} scored
           </div>
+          <BrickMeter filled={totals.ip.scoredCount} total={totals.ip.totalCount} />
           <div className="rubric-stat__note">25% Champion&apos;s Rank weight</div>
         </div>
 
@@ -155,6 +205,7 @@ export function RubricPanel({
             {totals.rd.pts} / {totals.rd.maxPts} pts · {totals.rd.scoredCount} /{' '}
             {totals.rd.totalCount} scored
           </div>
+          <BrickMeter filled={totals.rd.scoredCount} total={totals.rd.totalCount} />
           <div className="rubric-stat__note">25% Champion&apos;s Rank weight</div>
         </div>
 
@@ -164,6 +215,7 @@ export function RubricPanel({
             {totals.dualCv.pts} / {totals.dualCv.maxPts} pts · {totals.dualCv.scoredCount} /{' '}
             {totals.dualCv.totalCount} scored
           </div>
+          <BrickMeter filled={totals.dualCv.scoredCount} total={totals.dualCv.totalCount} />
           <div className="rubric-stat__note">
             + 3 Robot Game GP matches (starts at 3 Accomplished, max 12 pts)
           </div>
@@ -210,10 +262,16 @@ export function RubricPanel({
 
       {/* Written Feedback Sheet */}
       <div className="rubric-area-section">
-        <h3 className="panel-title" style={{ fontSize: '1.02rem' }}>
+        <h3 className="panel-title" style={{ fontSize: '1.05rem' }}>
           Written Feedback Summary (Synced with Note Taker)
         </h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))', gap: '10px' }}>
+        <div
+          style={{
+            display: 'grid',
+            gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
+            gap: '10px',
+          }}
+        >
           <div>
             <label className="field-label" htmlFor="rubric-feedback-great">
               Great job... (Core Values, Innovation Project, Robot Design)
@@ -243,7 +301,7 @@ export function RubricPanel({
 
       {/* Optional Award Nominations */}
       <div className="rubric-area-section">
-        <h3 className="panel-title" style={{ fontSize: '1.02rem' }}>
+        <h3 className="panel-title" style={{ fontSize: '1.05rem' }}>
           Optional Award Candidates (Judging Feedback Sheet)
         </h3>
         <div className="awards-grid">
@@ -257,8 +315,8 @@ export function RubricPanel({
                   onChange={() => onToggleAward(award.id)}
                 />
                 <div>
-                  <div style={{ fontWeight: 700, fontSize: '0.92rem' }}>{award.name}</div>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--ink-secondary)' }}>
+                  <div style={{ fontWeight: 700, fontSize: '0.94rem' }}>{award.name}</div>
+                  <div style={{ fontSize: '0.84rem', color: 'var(--ink-secondary)' }}>
                     {award.description}
                   </div>
                 </div>
