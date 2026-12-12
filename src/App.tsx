@@ -10,6 +10,42 @@ import { useTeamSessions } from './hooks/useTeamSessions';
 type LeftTab = 'questions' | 'rubrics' | 'sources';
 type MobileTab = 'notes' | LeftTab;
 
+function TabIcon({ kind }: { kind: MobileTab }) {
+  switch (kind) {
+    case 'questions':
+      return (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+          <path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 1.5-2.5 2-2.5 3.5" />
+          <circle cx="12" cy="15.5" r="0.5" fill="currentColor" />
+        </svg>
+      );
+    case 'rubrics':
+      return (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+          <rect x="3" y="8" width="18" height="12" rx="2" />
+          <path d="M7 8V5h4v3M13 8V5h4v3" />
+          <path d="M8 14h8" />
+        </svg>
+      );
+    case 'sources':
+      return (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z" />
+          <path d="M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12" />
+        </svg>
+      );
+    case 'notes':
+      return (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2" />
+          <rect x="8" y="2" width="8" height="4" rx="1" />
+          <path d="M8 12h8M8 16h5" />
+        </svg>
+      );
+  }
+}
+
 export default function App() {
   const timer = useJudgingTimer();
   const sessions = useTeamSessions();
@@ -50,7 +86,10 @@ export default function App() {
             aria-pressed={mobileTab === tabId}
             onClick={() => handleSelectMobileTab(tabId)}
           >
-            {label}
+            <span className="tab-icon" aria-hidden="true">
+              <TabIcon kind={tabId} />
+            </span>
+            <span>{label}</span>
           </button>
         ))}
       </nav>
@@ -65,7 +104,10 @@ export default function App() {
               aria-pressed={leftTab === 'questions'}
               onClick={() => handleSelectLeftTab('questions')}
             >
-              Seed Questions
+              <span className="tab-icon" aria-hidden="true">
+                <TabIcon kind="questions" />
+              </span>
+              <span>Seed Questions</span>
             </button>
             <button
               type="button"
@@ -73,7 +115,10 @@ export default function App() {
               aria-pressed={leftTab === 'rubrics'}
               onClick={() => handleSelectLeftTab('rubrics')}
             >
-              Rubrics &amp; Scoring
+              <span className="tab-icon" aria-hidden="true">
+                <TabIcon kind="rubrics" />
+              </span>
+              <span>Rubrics &amp; Scoring</span>
             </button>
             <button
               type="button"
@@ -81,7 +126,10 @@ export default function App() {
               aria-pressed={leftTab === 'sources'}
               onClick={() => handleSelectLeftTab('sources')}
             >
-              Season &amp; Sources
+              <span className="tab-icon" aria-hidden="true">
+                <TabIcon kind="sources" />
+              </span>
+              <span>Season &amp; Sources</span>
             </button>
           </nav>
 

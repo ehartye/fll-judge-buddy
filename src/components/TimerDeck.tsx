@@ -37,8 +37,48 @@ export function TimerDeck({ timer }: TimerDeckProps) {
   const isFirstPhase = timer.phaseIndex === 0;
   const isLastPhase = timer.phaseIndex === timer.phases.length - 1;
 
+  const progressPct =
+    timer.currentPhase.durationSeconds > 0
+      ? Math.max(0, Math.min(100, (timer.remainingSeconds / timer.currentPhase.durationSeconds) * 100))
+      : 0;
+
   return (
     <header className={deckClasses} aria-label="Judging Session Timer">
+      {/* Bioluminescent rainforest canopy atmosphere — zero layout height */}
+      <div className="timer-deck__atmosphere" aria-hidden="true">
+        <svg viewBox="0 0 1440 160" preserveAspectRatio="none">
+          <defs>
+            <radialGradient id="bioglow-orb-a" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#5eead4" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="#5eead4" stopOpacity="0" />
+            </radialGradient>
+            <radialGradient id="bioglow-orb-b" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stopColor="#fbbf24" stopOpacity="0.2" />
+              <stop offset="100%" stopColor="#fbbf24" stopOpacity="0" />
+            </radialGradient>
+          </defs>
+          <circle cx="190" cy="24" r="140" fill="url(#bioglow-orb-a)" />
+          <circle cx="1180" cy="18" r="150" fill="url(#bioglow-orb-b)" />
+          {/* Subtle canopy frond silhouettes at far edges */}
+          <path
+            d="M0 0 C65 18 105 56 125 120 C75 90 36 80 0 92 Z"
+            fill="#14453d"
+            fillOpacity="0.45"
+          />
+          <path
+            d="M1440 0 C1370 22 1325 60 1300 128 C1352 94 1396 82 1440 96 Z"
+            fill="#14453d"
+            fillOpacity="0.45"
+          />
+          {/* Bioluminescent firefly spore constellation */}
+          <circle className="timer-deck__spore" cx="460" cy="28" r="2.6" fill="#6ee7b7" />
+          <circle className="timer-deck__spore timer-deck__spore--b" cx="520" cy="54" r="1.8" fill="#5eead4" />
+          <circle className="timer-deck__spore timer-deck__spore--c" cx="840" cy="24" r="2.8" fill="#fbbf24" />
+          <circle className="timer-deck__spore" cx="920" cy="48" r="2" fill="#6ee7b7" />
+          <circle className="timer-deck__spore timer-deck__spore--b" cx="1095" cy="34" r="2.4" fill="#5eead4" />
+        </svg>
+      </div>
+
       <div className="timer-deck__inner">
         <div className="timer-deck__primary">
           <div className="timer-deck__top-row">
@@ -100,7 +140,8 @@ export function TimerDeck({ timer }: TimerDeckProps) {
               onClick={timer.toggleRunning}
               disabled={timer.isExpired && !timer.isRunning}
             >
-              {timer.isRunning ? 'Pause' : 'Start'}
+              <span aria-hidden="true">{timer.isRunning ? '❚❚' : '▶'}</span>
+              <span>{timer.isRunning ? 'Pause' : 'Start'}</span>
             </button>
             <button
               type="button"
@@ -108,7 +149,8 @@ export function TimerDeck({ timer }: TimerDeckProps) {
               onClick={timer.nextPhase}
               disabled={isLastPhase}
             >
-              Next Phase
+              <span>Next Phase</span>
+              <span aria-hidden="true">→</span>
             </button>
             <button type="button" className="deck-btn" onClick={timer.resetPhase}>
               Reset Phase
@@ -133,15 +175,19 @@ export function TimerDeck({ timer }: TimerDeckProps) {
             <nav className="timer-stepper" aria-label="Judging session phases">
               {timer.phases.map((phase, idx) => {
                 const isActive = idx === timer.phaseIndex;
+                const isDone = idx < timer.phaseIndex;
                 const mins = Math.round(phase.durationSeconds / 60);
                 return (
                   <button
                     key={phase.id}
                     type="button"
-                    className={`phase-pill ${isActive ? 'phase-pill--active' : ''}`}
+                    className={`phase-pill ${
+                      isActive ? 'phase-pill--active' : isDone ? 'phase-pill--done' : ''
+                    }`}
                     aria-current={isActive ? 'step' : undefined}
                     onClick={() => timer.goToPhase(idx)}
                   >
+                    <span className="phase-pill__pip" aria-hidden="true" />
                     <span>{phase.shortLabel}</span>
                     <span className="phase-pill__dur">{mins}m</span>
                   </button>
@@ -156,7 +202,8 @@ export function TimerDeck({ timer }: TimerDeckProps) {
                 onClick={timer.prevPhase}
                 disabled={isFirstPhase}
               >
-                Prev Phase
+                <span aria-hidden="true">←</span>
+                <span>Prev Phase</span>
               </button>
 
               <button
@@ -167,7 +214,8 @@ export function TimerDeck({ timer }: TimerDeckProps) {
                 aria-pressed={timer.chimeEnabled}
                 onClick={timer.toggleChime}
               >
-                Soft Chime: {timer.chimeEnabled ? 'On' : 'Off'}
+                <span aria-hidden="true">{timer.chimeEnabled ? '🔔' : '🔕'}</span>
+                <span>Soft Chime: {timer.chimeEnabled ? 'On' : 'Off'}</span>
               </button>
 
               {!confirmingResetSession ? (
@@ -200,6 +248,11 @@ export function TimerDeck({ timer }: TimerDeckProps) {
             </div>
           </div>
         </div>
+      </div>
+
+      {/* Live Bioluminescent Countdown Progress Ribbon */}
+      <div className="timer-progress-track" aria-hidden="true">
+        <div className="timer-progress-fill" style={{ width: `${progressPct}%` }} />
       </div>
 
       {/* Live region announces phase changes and expiry only (never per-second ticks) */}
