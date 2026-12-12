@@ -1,0 +1,56 @@
+:root {
+  /* Surface & Canvas */
+  --bg-canvas: #f5f7f4;
+  --surface-card: #ffffff;
+  --surface-subtle: #ebf0ec;
+  --surface-muted: #e1e9e3;
+  --border-subtle: #cfd8d3;
+  --border-strong: #65786f;
+
+  /* Ink */
+  --ink-primary: #101b18;
+  --ink-secondary: #41524c;
+  --ink-muted: #52655e;
+
+  /* Broadcast Timer Deck */
+  --timer-deck: #0f2421;
+  --timer-deck-elevated: #17332f;
+  --timer-deck-border: #284f49;
+  --timer-ink: #f5fbf8;
+  --timer-ink-muted: #b7cdc6;
+
+  /* Official FLL Judging Area Accents */
+  --cv-red: #c82333;
+  --cv-red-tint: #fdf2f3;
+  --cv-red-border: #e9a7ae;
+
+  --ip-blue: #0b5cad;
+  --ip-blue-tint: #eef5fc;
+  --ip-blue-border: #a4c6eb;
+
+  --rd-green: #136f43;
+  --rd-green-tint: #edf7f1;
+  --rd-green-border: #9fd3b8;
+
+  /* Signals & Focus */
+  --signal-amber: #d97706;
+  --signal-amber-bg: #fef3c7;
+  --signal-amber-ink: #78350f;
+  --signal-alert: #dc2626;
+  --signal-alert-bg: #fee2e2;
+  --signal-alert-ink: #7f1d1d;
+  --focus-dark: #f59e0b;
+  --focus-light: #0b5cad;
+
+  /* Typography */
+  --font-display: 'Archivo', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-body: 'Source Sans 3', ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Radii & Shadows */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --shadow-card: 0 1px 2px rgba(16, 27, 24, 0.06), 0 4px 12px rgba(16, 27, 24, 0.04);
+  --shadow-deck: 0 4px 16px rgba(15, 36, 33, 0.22);
+}
