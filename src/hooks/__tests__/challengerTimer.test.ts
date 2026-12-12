@@ -17,7 +17,7 @@ describe('Challenger Timer Probes', () => {
     vi.restoreAllMocks();
   });
 
-  it('recovers from deep background-tab sleep past 00:00 on visibilitychange and fires chime at most once', () => {
+  it('catches up across multiple phases after deep background-tab sleep and fires chime at most once per wake', () => {
     const oscStart = vi.fn();
     const closeSpy = vi.fn().mockResolvedValue(undefined);
     const mockAudioContext = vi.fn(() => ({
@@ -54,7 +54,7 @@ describe('Challenger Timer Probes', () => {
     });
     expect(result.current.isRunning).toBe(true);
 
-    // Simulate tab going hidden, sleeping 20 minutes past 02:00, then becoming visible
+    // Simulate tab going hidden, sleeping 20 minutes (1200s = 2+5+5+5m + 3m into RD Q&A), then becoming visible
     Object.defineProperty(document, 'visibilityState', {
       configurable: true,
       value: 'hidden',
@@ -74,15 +74,32 @@ describe('Challenger Timer Probes', () => {
       window.dispatchEvent(new Event('focus'));
     });
 
+    expect(result.current.phaseIndex).toBe(4);
+    expect(result.current.currentPhase.id).toBe('rd-qa');
+    expect(result.current.remainingSeconds).toBe(120);
+    expect(result.current.formattedTime).toBe('02:00');
+    expect(result.current.totalSessionRemainingSeconds).toBe(1200);
+    expect(result.current.isRunning).toBe(true);
+    expect(result.current.isExpired).toBe(false);
+    expect(mockAudioContext).toHaveBeenCalledTimes(1);
+    expect(oscStart).toHaveBeenCalledTimes(2);
+
+    // Sleep another 25 minutes past the end of Deliberation (12:40) -> finishes cleanly at 00:00
+    act(() => {
+      vi.setSystemTime(new Date('2026-12-12T12:45:00.000Z'));
+      window.dispatchEvent(new Event('focus'));
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+
+    expect(result.current.phaseIndex).toBe(CHALLENGE_PHASES.length - 1);
     expect(result.current.remainingSeconds).toBe(0);
     expect(result.current.formattedTime).toBe('00:00');
     expect(result.current.isRunning).toBe(false);
     expect(result.current.isExpired).toBe(true);
-    expect(mockAudioContext).toHaveBeenCalledTimes(1);
-    expect(oscStart).toHaveBeenCalledTimes(2);
+    expect(mockAudioContext).toHaveBeenCalledTimes(2);
   });
 
-  it('handles missing or throwing AudioContext gracefully when chime is enabled', () => {
+  it('handles missing or throwing AudioContext gracefully on phase rollover and final expiry', () => {
     Object.defineProperty(window, 'AudioContext', {
       configurable: true,
       writable: true,
@@ -106,10 +123,10 @@ describe('Challenger Timer Probes', () => {
         vi.advanceTimersByTime(125_000);
       });
     }).not.toThrow();
-    expect(result.current.isExpired).toBe(true);
-    expect(result.current.isRunning).toBe(false);
+    expect(result.current.phaseIndex).toBe(1);
+    expect(result.current.isRunning).toBe(true);
 
-    // Throwing AudioContext + rejecting close()
+    // Throwing AudioContext during final Deliberation expiry
     Object.defineProperty(window, 'AudioContext', {
       configurable: true,
       writable: true,
@@ -119,15 +136,15 @@ describe('Challenger Timer Probes', () => {
     });
 
     act(() => {
-      result.current.resetPhase();
-      result.current.start();
+      result.current.goToPhase(CHALLENGE_PHASES.length - 1);
     });
     expect(() => {
       act(() => {
-        vi.advanceTimersByTime(125_000);
+        vi.advanceTimersByTime(605_000);
       });
     }).not.toThrow();
     expect(result.current.isExpired).toBe(true);
+    expect(result.current.isRunning).toBe(false);
   });
 
   it('enforces Phase 1 Prev boundary, Phase 7 Next boundary, and refuses Start when expired', () => {
@@ -181,7 +198,7 @@ describe('Challenger Timer Probes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Reset Session' }));
     expect(screen.queryByRole('button', { name: 'Confirm Reset' })).not.toBeInTheDocument();
 
-    // Rapid Start -> Pause -> Start -> 3s elapsed -> Pause
+    // Rapid Start -> Pause -> Start -> 3s elapsed
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
     fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
     fireEvent.click(screen.getByRole('button', { name: 'Start' }));
@@ -197,7 +214,7 @@ describe('Challenger Timer Probes', () => {
     expect(screen.queryByRole('button', { name: 'Confirm Reset' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
 
-    // Advance all the way to Phase 7 (deliberation)
+    // Advance all the way to Phase 7 (deliberation) while staying running
     for (let i = 0; i < 6; i += 1) {
       fireEvent.click(screen.getByRole('button', { name: 'Next Phase' }));
     }
@@ -205,6 +222,7 @@ describe('Challenger Timer Probes', () => {
       'Deliberation & Rubrics (Team Leaves)'
     );
     expect(screen.getByTestId('timer-clock')).toHaveTextContent('10:00');
+    expect(screen.getByRole('button', { name: 'Pause' })).toBeInTheDocument();
     expect(nextBtn).toBeDisabled();
     expect(prevBtn).toBeEnabled();
 
