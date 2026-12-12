@@ -62,6 +62,13 @@ describe('Claude artifact runtime integration', () => {
     );
   });
 
+  it('lights up when the runtime is injected after the app mounts', async () => {
+    render(<App />);
+    expect(screen.queryByText('Draft written feedback with Claude')).not.toBeInTheDocument();
+    installRuntime({ sample: vi.fn(), downloads: { save: vi.fn() } });
+    expect(await screen.findByText('Draft written feedback with Claude')).toBeInTheDocument();
+  });
+
   it('hides the drafter when Claude access is not granted', async () => {
     const sample = vi.fn(async () => {
       throw { code: 'not_granted', message: 'no' };

@@ -51,6 +51,9 @@ function getRuntime(): ClaudeRuntime | null {
   return runtime && typeof runtime.use === 'function' ? runtime : null;
 }
 
+const RUNTIME_WAIT_MS = 5_000;
+const RUNTIME_POLL_MS = 200;
+
 /** True when the page is running inside the Claude artifact frame. */
 export function isArtifactRuntime(): boolean {
   return getRuntime() !== null;
@@ -73,20 +76,44 @@ export function useCapability<K extends keyof CapabilityMap>(
   );
 
   useEffect(() => {
-    const runtime = getRuntime();
-    if (!runtime) return;
     let cancelled = false;
-    runtime
-      .use(name)
-      .then((api) => {
+    let pollTimer: number | undefined;
+
+    const resolve = (runtime: ClaudeRuntime) => {
+      setState({ status: 'pending', api: null });
+      runtime
+        .use(name)
+        .then((api) => {
+          if (cancelled) return;
+          setState(api ? { status: 'ready', api } : { status: 'absent', api: null });
+        })
+        .catch(() => {
+          if (!cancelled) setState({ status: 'absent', api: null });
+        });
+    };
+
+    const runtime = getRuntime();
+    if (runtime) {
+      resolve(runtime);
+    } else {
+      // The runtime may be injected after the bundle runs: keep checking
+      // briefly before settling on "absent".
+      const deadline = Date.now() + RUNTIME_WAIT_MS;
+      const check = () => {
         if (cancelled) return;
-        setState(api ? { status: 'ready', api } : { status: 'absent', api: null });
-      })
-      .catch(() => {
-        if (!cancelled) setState({ status: 'absent', api: null });
-      });
+        const late = getRuntime();
+        if (late) {
+          resolve(late);
+        } else if (Date.now() < deadline) {
+          pollTimer = window.setTimeout(check, RUNTIME_POLL_MS);
+        }
+      };
+      pollTimer = window.setTimeout(check, RUNTIME_POLL_MS);
+    }
+
     return () => {
       cancelled = true;
+      window.clearTimeout(pollTimer);
     };
   }, [name]);
 
